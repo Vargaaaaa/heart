@@ -9,8 +9,8 @@
 /* =============  EDIT HERE  =============
    Change only what is between the quotes, then save. */
 const EDIT = {
-  message:   "Merry Christmas, my love",
-  small:     "shine forever",
+  message:   "Merry Christmas, gorgeousssss",
+  small:     "never stop shining\nwith love, R",      // \n starts a new row
   hint:      "tap anywhere",
 
   sun:   ["#ffb347", "#ff9a3c", "#ffd27a", "#ff7a2f", "#ffe3a8"],
@@ -27,11 +27,11 @@ const EDIT = {
 :root{color-scheme:dark}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
 canvas{position:fixed;inset:0;display:block;touch-action:none;-webkit-tap-highlight-color:transparent}
-#msg{position:fixed;left:16px;right:16px;top:76%;margin:0;text-align:center;pointer-events:none;
- color:#fff1d6;font:italic 500 clamp(30px,8.6vw,48px)/1.1 "Cormorant Garamond",Georgia,serif;
+#msg{position:fixed;left:16px;right:16px;top:75%;white-space:nowrap;margin:0;text-align:center;pointer-events:none;
+ color:#fff1d6;font:italic 500 clamp(20px,7vw,46px)/1.1 "Cormorant Garamond",Georgia,serif;
  opacity:0;transform:translateY(10px);transition:opacity 2s,transform 2s}
 #msg.on{opacity:1;transform:none}
-#msg small{display:block;margin-top:10px;font-size:.58em;color:#ff9dba}
+#msg small{display:block;white-space:pre-line;line-height:1.35;margin-top:10px;font-size:.7em;color:#ff9dba}
 #hint{position:fixed;left:0;right:0;bottom:22px;margin:0;text-align:center;pointer-events:none;
  color:#8fa3c4;font:14px system-ui,sans-serif;transition:opacity 1s}
 </style>
