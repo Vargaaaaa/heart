@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sun, moon, heart</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<script>
+/* =============  EDIT HERE  =============
+   Change only what is between the quotes, then save. */
+const EDIT = {
+  message:   "Merry Christmas, my love",
+  small:     "shine forever",
+  hint:      "tap anywhere",
+
+  sun:   ["#ffb347", "#ff9a3c", "#ffd27a", "#ff7a2f", "#ffe3a8"],
+  moon:  ["#3b82f6", "#60a5fa", "#93c5fd", "#bfdbfe", "#67e8f9"],
+  heart: ["#ff2d55", "#ff4d7d", "#e11d48", "#ff7aa8", "#ff3b3b", "#ffb3c7"],
+
+  points: 6000,          // lower it if the phone is slow
+  orbitSeconds: 9,       // sun and moon circling
+  heartSeconds: 14       // how long the heart stays
+};
+/* =============  STOP HERE  ============= */
+</script>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;display:block;touch-action:none;-webkit-tap-highlight-color:transparent}
+#msg{position:fixed;left:16px;right:16px;top:76%;margin:0;text-align:center;pointer-events:none;
+ color:#fff1d6;font:italic 500 clamp(30px,8.6vw,48px)/1.1 "Cormorant Garamond",Georgia,serif;
+ opacity:0;transform:translateY(10px);transition:opacity 2s,transform 2s}
+#msg.on{opacity:1;transform:none}
+#msg small{display:block;margin-top:10px;font-size:.58em;color:#ff9dba}
+#hint{position:fixed;left:0;right:0;bottom:22px;margin:0;text-align:center;pointer-events:none;
+ color:#8fa3c4;font:14px system-ui,sans-serif;transition:opacity 1s}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A sun and a moon merge into a beating heart"></canvas>
+<p id="msg">Merry Christmas, my love<small>shine forever</small></p>
+<p id="hint">tap anywhere</p>
+<script>
+{
+let COUNT = EDIT.points;
+const ORBIT = EDIT.orbitSeconds, ECLIPSE = 2, HEART = EDIT.heartSeconds, BURST = 3;   // seconds per part
+const SUN = EDIT.sun;
+const MOON = EDIT.moon;
+const LOVE = EDIT.heart;   // the heart
+// ---------------------
+const SH = [...SUN, ...MOON, ...LOVE], L0 = SUN.length + MOON.length, TAU = Math.PI * 2, rnd = Math.random;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const msg = document.getElementById("msg"), hint = document.getElementById("hint");
+msg.firstChild.data = EDIT.message; msg.querySelector("small").textContent = EDIT.small; hint.textContent = EDIT.hint;
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+let W, H, cx, cy, S, R, stars = [];
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  cx = W / 2; cy = H * .42;
+  S = Math.min(W / 39, H / 52); R = Math.min(W * .17, H * .13);
+  stars = Array.from({length: Math.min(260, W * H / 2200 | 0)}, () => ({
+    x: rnd() * W, y: rnd() * H, b: rnd() ** 2.5, ph: rnd() * TAU, sp: .6 + rnd() * 2.4, w: rnd() < .4}));
+}
+
+const sprites = SH.map(col => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "#fff"); r.addColorStop(.12, col); r.addColorStop(.4, col + "44"); r.addColorStop(1, col + "00");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c;
+});
+
+let FX = 0, FY = 0;                      // swirling flow field
+function flow(x, y, t) {
+  const a = x * .004, b = y * .004;
+  FX = Math.sin(b*3.1 + t*.7) + .5*Math.sin(a*1.7 + b*2.3 - t*.5) + .25*Math.cos(b*6.3 - t);
+  FY = Math.cos(a*2.9 - t*.6) + .5*Math.cos(a*2.1 - b*1.9 + t*.4) + .25*Math.sin(a*5.7 + t);
+}
+const hx = t => 16 * Math.sin(t) ** 3;
+const hy = t => -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t));
+
+const pace = t => Math.max(4, Math.hypot(48*Math.sin(t)**2*Math.cos(t),   // keeps points even along the outline
+  13*Math.sin(t) - 10*Math.sin(2*t) - 6*Math.sin(3*t) - 4*Math.sin(4*t)));
+function spot() { let t; do t = rnd()*TAU; while (rnd()*34 > pace(t)); return t; }
+const craters = Array.from({length: 11}, () => [(rnd()-.5)*Math.PI, (rnd()-.5)*2, .12 + rnd()*.26]);
+function make(i) {
+  const moon = i % 2, edge = rnd() < .36, lon = rnd() * Math.PI, sl = rnd()*2 - 1;
+  let tex = 1;
+  if (moon) for (const [a, b, r] of craters)
+    if (Math.hypot(Math.sin(lon - Math.PI/2 - a) * Math.sqrt(1 - sl*sl), sl - b) < r) tex = .3;
+  return {moon, edge, lon, sl, tex, cl: Math.sqrt(1 - sl*sl),
+    c: moon ? SUN.length + (rnd()*MOON.length | 0) : rnd()*SUN.length | 0,
+    lc: L0 + (rnd() * LOVE.length | 0), turn: .3 + rnd()*2.4,
+    size: rnd() < .85 ? .5 + rnd()*.7 : 1.4 + rnd(), ph: rnd()*TAU, sp: 1 + rnd()*3,
+    t: spot(), r: edge ? 1 + (rnd()-.5)*.09 : Math.sqrt(rnd()),
+    fl: (rnd() < .5 ? -1 : 1) * (.05 + rnd()*.25) * (edge ? 1 : .3),
+    x: cx, y: cy, vx: 0, vy: 0, a: 0, fade: .006 + rnd()*.01};
+}
+let P = [], bursts = [];
+resize(); P = Array.from({length: COUNT}, (_, i) => make(i));
+addEventListener("resize", () => { if (innerWidth !== W || Math.abs(innerHeight - H) > 1) resize(); });
+cv.addEventListener("pointerdown", e => {
+  hint.style.opacity = 0;
+  if (bursts.length > 1500) return;
+  for (let i = 0; i < 260; i++) {
+    const t = rnd()*TAU, s = .25 + rnd()*.2;
+    bursts.push({x: e.clientX, y: e.clientY, vx: hx(t)*s, vy: hy(t)*s, c: L0 + (rnd()*LOVE.length | 0), size: .6 + rnd(),
+      a: 1, ph: 0, sp: 0, life: 0, max: 1.4 + rnd()*1.2});
+  }
+});
+
+const kick = (p, k) => {
+  const dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1, s = (3 + rnd()*7) * k;
+  p.vx += dx/d*s; p.vy += dy/d*s;
+};
+
+function glow(x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(.35, `rgba(${col},${a*.45})`); g.addColorStop(1, `rgba(${col},0)`);
+  ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r*2, r*2);
+}
+
+let streaks = [];
+function draw(list, time, which) {
+  for (const p of list) {
+    if (p.a < .01 || (which !== undefined && p.moon !== which)) continue;
+    const r = p.size * 3.5;
+    ctx.globalAlpha = Math.min(1, p.a * (.6 + .4*Math.sin(time*p.sp + p.ph)));
+    ctx.drawImage(sprites[p.c], p.x - r, p.y - r, r*2, r*2);
+    if (p.vx*p.vx + p.vy*p.vy > 4) {
+      const L = 3 * p.a;
+      streaks[p.c].moveTo(p.x - p.vx*L, p.y - p.vy*L); streaks[p.c].lineTo(p.x, p.y);
+    }
+  }
+}
+
+let last = performance.now(), T = calm ? ORBIT + ECLIPSE : 0, time = 0, phase = "", slow = 0;
+const LOOP = ORBIT + ECLIPSE + HEART + BURST;
+function step(now) {
+  const raw = (now - last) / 1000, dt = Math.min(.05, Math.max(0, raw)); last = now;
+  const f = dt * 60; time += dt; T += dt;
+  if (calm) T = Math.min(T, ORBIT + ECLIPSE + 3);
+  if (T >= LOOP) T -= LOOP;
+  // slow phone: thin out the particles
+  slow = raw > .028 && raw < .2 ? slow + 1 : Math.max(0, slow - 1);
+  if (slow > 40 && P.length > 2200) { P.length = P.length * .75 | 0; slow = 0; }
+
+  const ph = T < ORBIT + ECLIPSE ? "sky" : T < LOOP - BURST ? "heart" : "burst";
+  if (ph !== phase) {
+    if (ph === "heart" && phase) P.forEach(p => kick(p, 1.5));
+    if (ph === "burst") P.forEach(p => kick(p, 1));
+    if (ph === "sky") P.forEach(p => { p.c = p.moon ? SUN.length + (rnd()*MOON.length | 0) : rnd()*SUN.length | 0; p.a = 0; p.vx = p.vy = 0; });
+    phase = ph;
+  }
+  const inHeart = T - ORBIT - ECLIPSE;
+  if (ph === "heart" && (inHeart > 2.5 || calm)) msg.classList.add("on");
+
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  const trail = ph === "sky" ? 1 : .16;
+  ctx.fillStyle = `rgba(0,0,0,${1 - (1 - trail) ** f})`; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "lighter";
+  streaks = SH.map(() => new Path2D());
+
+  for (const s of stars) {
+    const b = s.b * (.55 + .45*Math.sin(s.sp*time + s.ph));
+    if (b < .03) continue;
+    ctx.globalAlpha = b * (ph === "sky" ? 1 : .5); ctx.fillStyle = s.w ? "#ffe1b4" : "#aac3ff";
+    const z = .8 + s.b; ctx.fillRect(s.x - z/2, s.y - z/2, z, z);
+    if (s.b > .55) { const l = 7*b; ctx.fillRect(s.x - l, s.y - .3, l*2, .6); ctx.fillRect(s.x - .3, s.y - l, .6, l*2); }
+  }
+
+  if (ph === "sky") {
+    const u = Math.min(1, T / ORBIT), s = (.5 + .5*Math.cos(Math.PI*u)) ** 1.1;
+    const th = -.9 + u * 5.2, sep = s * (W/2 - R*1.45 < H*.24 ? W/2 - R*1.45 : H*.24) ;
+    const dx = Math.cos(th)*sep, dy = Math.sin(th)*sep*1.25;
+    const D = Math.hypot(dx, dy)*2, ecl = Math.max(0, 1 - D / (R*1.5));
+    const sx = cx - dx, sy = cy - dy, mx = cx + dx, my = cy + dy, fade = Math.min(1, T / 1.5);
+    const lx = D > .5 ? (sx - mx)/D : 0, ly = D > .5 ? (sy - my)/D : 0;
+    for (const p of P) {                 // two turning globes of points
+      const l = (p.lon + time*.22) % Math.PI - Math.PI/2, nx = Math.sin(l)*p.cl, nz = Math.cos(l)*p.cl, ny = p.sl;
+      const ox = p.x, rr = R * (p.moon ? .97 : 1);
+      p.x = (p.moon ? mx : sx) + nx*rr; p.y = (p.moon ? my : sy) + ny*rr; p.vx = p.vy = 0;
+      p.a = fade * Math.min(1, nz*3) * (p.moon
+        ? p.tex * (.06 + .95*Math.max(0, nx*lx + ny*ly + nz*(.45 - ecl*1.3)))
+        : .34 + .4*nz);
+    }
+    glow(sx, sy, R*(2.3 + ecl*1.6), "255,130,45", fade*(.36 + .3*ecl));
+    ctx.strokeStyle = "#ffb060"; ctx.lineWidth = 1.2;
+    ctx.globalAlpha = fade * (.24 + .4*ecl); ctx.beginPath();
+    for (let i = 0; i < 90; i++) {       // corona rays
+      const a = i/90*TAU + time*.05, k = .5 + .5*Math.sin(9*a + .7*time)*Math.sin(5*a - .4*time);
+      const q = R*(1.08 + k*(.4 + ecl*.9)), c = Math.cos(a), n = Math.sin(a);
+      ctx.moveTo(sx + c*R*1.01, sy + n*R*1.01); ctx.lineTo(sx + c*q, sy + n*q);
+    }
+    ctx.stroke();
+    draw(P, time, 0);
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = fade; ctx.fillStyle = "#010207";
+    ctx.beginPath(); ctx.arc(mx, my, R*.97, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = "lighter";
+    draw(P, time, 1);
+    const e = T - ORBIT;                 // diamond ring flash
+    if (e > 0) {
+      const k = Math.sin(Math.min(1, e/ECLIPSE)*Math.PI/2) ** 3, x = cx + R*.69, y = cy - R*.69;
+      glow(x, y, R*(.3 + 2.4*k), "255,240,215", .95*k);
+      ctx.globalAlpha = .9*k; ctx.fillStyle = "#fff";
+      ctx.fillRect(x - R*2*k, y - .7, R*4*k, 1.4); ctx.fillRect(x - .7, y - R*2*k, 1.4, R*4*k);
+    }
+  } else {
+    let beat = 0;
+    if (ph === "heart" && inHeart > 2.5 && !calm) {
+      const u = inHeart % 1.1;
+      beat = Math.exp(-(((u-.1)/.06)**2)) + .6*Math.exp(-(((u-.32)/.06)**2));
+    }
+    
+    const s = S*(1 + .07*beat), k = Math.min(1, .09*f), damp = .98 ** f;
+    for (const p of P) {
+      flow(p.x, p.y, time);
+      if (ph === "heart") {
+        if (inHeart > p.turn) p.c = p.lc;      // gold and blue blush into red and pink
+        p.t += p.fl * dt * 15 / pace(p.t);
+        const amp = S*(.25 + (1 - Math.min(p.r, 1))*.9);
+        const tx = cx + hx(p.t)*p.r*s + FX*amp, ty = cy + hy(p.t)*p.r*s + FY*amp;
+        p.vx += ((tx - p.x)*.06 - p.vx)*k; p.vy += ((ty - p.y)*.06 - p.vy)*k;
+        p.a += ((p.edge ? .13 : .17) - p.a) * Math.min(1, .03*f);
+      } else {
+        p.vx = p.vx*damp + FX*.12*f; p.vy = p.vy*damp + (FY*.12 - .05)*f; p.a = Math.max(0, p.a - p.fade*f*.12);
+      }
+      p.x += p.vx*f; p.y += p.vy*f;
+    }
+    draw(P, time);
+  }
+
+  for (const p of bursts) {
+    p.life += dt; flow(p.x, p.y, time);
+    const d = .96 ** f; p.vx = p.vx*d + FX*.05*f; p.vy = p.vy*d + FY*.05*f;
+    p.x += p.vx*f; p.y += p.vy*f; p.a = Math.max(0, 1 - p.life/p.max);
+  }
+  draw(bursts, time); bursts = bursts.filter(p => p.life < p.max);
+  ctx.globalAlpha = .35; ctx.lineWidth = .8;
+  streaks.forEach((q, i) => { ctx.strokeStyle = SH[i]; ctx.stroke(q); });
+}
+const loop = now => { step(now); requestAnimationFrame(loop); };
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
